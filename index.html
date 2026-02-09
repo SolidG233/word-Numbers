@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026年度工作汇报 - Word</title>
+    <!-- 引入 PeerJS 库 -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        /* --- Word 风格基础重置 --- */
+        body { margin: 0; padding: 0; background-color: #f3f2f1; font-family: 'Calibri', 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        
+        /* --- 顶部蓝条 --- */
+        .word-header { background-color: #2b579a; color: white; height: 40px; display: flex; align-items: center; padding: 0 15px; font-size: 14px; justify-content: space-between; }
+        .header-left { display: flex; gap: 20px; align-items: center; }
+        .header-title { font-weight: 500; }
+        .window-controls span { margin-left: 15px; font-size: 12px; }
+
+        /* --- 功能区 (Ribbon) --- */
+        .word-ribbon { background-color: white; border-bottom: 1px solid #e1dfdd; padding: 5px 0; display: flex; flex-direction: column; box-shadow: 0 2px 3px rgba(0,0,0,0.05); }
+        .ribbon-tabs { display: flex; gap: 20px; padding: 0 20px 5px; border-bottom: 1px solid #f3f2f1; font-size: 13px; color: #666; }
+        .ribbon-tabs span { cursor: pointer; }
+        .ribbon-tabs span.active { color: #2b579a; font-weight: 600; border-bottom: 2px solid #2b579a; padding-bottom: 3px; }
+        
+        /* 伪装的连接控制区 */
+        .ribbon-toolbar { padding: 10px 20px; display: flex; gap: 15px; align-items: center; height: 40px; }
+        .tool-group { display: flex; align-items: center; gap: 5px; border-right: 1px solid #ddd; padding-right: 15px; }
+        .tool-group:last-child { border-right: none; }
+        .tool-label { font-size: 11px; color: #666; display: block; margin-bottom: 2px; }
+        
+        input[type="text"] { border: 1px solid #a6a6a6; padding: 4px; font-size: 12px; width: 120px; }
+        button { background: #f3f2f1; border: 1px solid #f3f2f1; padding: 4px 10px; font-size: 12px; cursor: pointer; border-radius: 2px; }
+        button:hover { background-color: #e1dfdd; border-color: #a6a6a6; }
+        button:disabled { color: #aaa; cursor: default; }
+
+        /* --- 主编辑区 (A4纸) --- */
+        .main-workspace { flex: 1; overflow-y: auto; display: flex; justify-content: center; padding: 30px; }
+        .a4-page { 
+            background: white; width: 210mm; min-height: 297mm; 
+            box-shadow: 0 0 10px rgba(0,0,0,0.1); 
+            padding: 25mm; box-sizing: border-box; 
+            display: flex; flex-direction: column;
+        }
+
+        /* --- 游戏元素伪装 --- */
+        h1 { font-size: 22px; color: #2b579a; margin-top: 0; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        h2 { font-size: 16px; color: #333; margin-top: 20px; margin-bottom: 10px; font-weight: bold; }
+        p { font-size: 14px; line-height: 1.6; color: #333; margin: 5px 0; }
+
+        /* 伪装成 Word 表格 */
+        .word-table { 
+            width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 14px; 
+            border: 1px solid #000;
+        }
+        .word-table td { 
+            border: 1px solid #000; padding: 0; text-align: center; height: 40px; width: 16.66%; vertical-align: middle;
+            position: relative;
+        }
+        .word-table td:hover { background-color: #e8f1fc; cursor: text; }
+        
+        /* 对方卡片状态 */
+        .cell-unknown { color: transparent; user-select: none; } /* 隐藏文字 */
+        .cell-unknown::after { content: "?"; color: #999; font-size: 12px; }
+        .cell-revealed { font-weight: bold; color: #000; background-color: #fff !important; }
+        .cell-revealed::after { content: ""; }
+
+        /* 己方输入框 */
+        .table-input { 
+            width: 100%; height: 100%; border: none; text-align: center; 
+            font-family: 'Calibri'; font-size: 16px; outline: none; background: transparent;
+        }
+
+        /* 日志区域 (伪装成正文) */
+        .doc-body { 
+            flex: 1; border: 1px dashed #eee; padding: 10px; margin: 15px 0; 
+            font-family: 'Courier New', Courier, monospace; font-size: 13px; color: #444;
+            overflow-y: auto; max-height: 300px;
+        }
+        .log-item { margin-bottom: 4px; }
+        .log-sys { color: #666; font-style: italic; }
+        .log-win { color: #d00000; font-weight: bold; text-decoration: underline; }
+
+        /* 状态栏 */
+        .status-bar { background-color: #2b579a; color: white; height: 24px; display: flex; align-items: center; padding: 0 10px; font-size: 11px; justify-content: space-between; }
+
+        /* 隐藏/显示控制 */
+        .hidden { display: none; }
+        
+        /* 提示条 */
+        .info-bar { background: #fff3cd; color: #856404; padding: 5px 10px; border: 1px solid #ffeeba; font-size: 12px; margin-bottom: 10px; display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- 顶部蓝条 -->
+    <div class="word-header">
+        <div class="header-left">
+            <span>💾</span>
+            <span class="header-title">2026年度工作汇报.docx - Word</span>
+        </div>
+        <div class="window-controls">
+            <span>_</span> <span>□</span> <span>✕</span>
+        </div>
+    </div>
+
+    <!-- 功能区 (连接控制) -->
+    <div class="word-ribbon">
+        <div class="ribbon-tabs">
+            <span>文件</span>
+            <span class="active">开始</span>
+            <span>插入</span>
+            <span>绘图</span>
+            <span>设计</span>
+            <span>布局</span>
+            <span>引用</span>
+            <span>邮件</span>
+            <span>审阅</span>
+            <span>视图</span>
+        </div>
+        <div class="ribbon-toolbar">
+            <div class="tool-group">
+                <div>
+                    <span class="tool-label">我的识别码</span>
+                    <input type="text" id="myIdDisplay" readonly value="获取中...">
+                </div>
+                <button onclick="copyMyId()">复制</button>
+            </div>
+            <div class="tool-group">
+                <div>
+                    <span class="tool-label">协作方代码</span>
+                    <input type="text" id="peerIdInput" placeholder="输入对方ID">
+                </div>
+                <button id="connectBtn" onclick="connectToPeer()">建立协作</button>
+            </div>
+            <div class="tool-group">
+                <div id="statusMsg" style="font-size: 12px; color: #2b579a; font-weight: bold;">等待连接...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主工作区 -->
+    <div class="main-workspace">
+        <div class="a4-page">
+            <h1>2026年度 Q1 市场数据分析报告</h1>
+            <p><strong>摘要：</strong>本文档旨在分析双方持有的核心数据，通过交互式比对确认最终的市场份额。</p>
+
+            <!-- 游戏区域 -->
+            <div id="gameArea" class="hidden">
+                
+                <div id="turnIndicator" class="info-bar">等待双方数据录入...</div>
+
+                <!-- 对方阵地 (表格1) -->
+                <h2>表 1：外部市场预测数据 (点击单元格核对)</h2>
+                <table class="word-table">
+                    <tr id="opponentCards">
+                        <td class="cell-unknown" onclick="makeGuess(0)">0</td>
+                        <td class="cell-unknown" onclick="makeGuess(1)">0</td>
+                        <td class="cell-unknown" onclick="makeGuess(2)">0</td>
+                        <td class="cell-unknown" onclick="makeGuess(3)">0</td>
+                        <td class="cell-unknown" onclick="makeGuess(4)">0</td>
+                        <td class="cell-unknown" onclick="makeGuess(5)">0</td>
+                    </tr>
+                </table>
+
+                <!-- 日志 (正文) -->
+                <h2>2. 会议纪要 / 交互记录</h2>
+                <div class="doc-body" id="gameLog">
+                    <div class="log-item">正在初始化文档环境...</div>
+                </div>
+
+                <!-- 我方阵地 (表格2) -->
+                <h2>表 2：内部实际持仓数据 (请录入 0-9)</h2>
+                <table class="word-table">
+                    <tr id="myCards">
+                        <td><input type="number" class="table-input" min="0" max="9"></td>
+                        <td><input type="number" class="table-input" min="0" max="9"></td>
+                        <td><input type="number" class="table-input" min="0" max="9"></td>
+                        <td><input type="number" class="table-input" min="0" max="9"></td>
+                        <td><input type="number" class="table-input" min="0" max="9"></td>
+                        <td><input type="number" class="table-input" min="0" max="9"></td>
+                    </tr>
+                </table>
+                <div style="text-align: right; margin-top: 10px;">
+                    <button id="readyBtn" onclick="confirmMyNumbers()" style="padding: 6px 15px; background: #2b579a; color: white; border: none;">锁定数据</button>
+                </div>
+
+            </div>
+
+            <!-- 未连接时的占位符 -->
+            <div id="placeholderText">
+                <p>请在上方工具栏输入协作方代码以开始同步数据...</p>
+                <p>&nbsp;</p>
+                <p>&nbsp;</p>
+                <p style="color:#ccc">（此区域将在连接建立后显示交互表格）</p>
+            </div>
+
+            <div style="margin-top: auto; border-top: 1px solid #000; padding-top: 10px; font-size: 12px; text-align: center;">
+                机密文档 - 禁止外传 - 第 1 页，共 1 页
+            </div>
+        </div>
+    </div>
+
+    <!-- 底部状态栏 -->
+    <div class="status-bar">
+        <div>第 1 页，共 1 页 &nbsp;&nbsp; 0 个字 &nbsp;&nbsp; 中文(中国)</div>
+        <div>专注模式 &nbsp;&nbsp; 100% — +</div>
+    </div>
+
+    <script>
+        // --- 逻辑代码保持不变，仅适配新的UI ID ---
+        let peer = null;
+        let conn = null;
+        let myNumbers = [];
+        let opponentRevealedCount = 0;
+        let isMyTurn = false;
+        let gameStarted = false;
+        let amIReady = false;
+        let isOpponentReady = false;
+
+        function initPeer() {
+            peer = new Peer(null, { debug: 2 });
+            peer.on('open', (id) => {
+                document.getElementById('myIdDisplay').value = id;
+                updateStatus('就绪');
+            });
+            peer.on('connection', (connection) => {
+                if (conn) { connection.close(); return; }
+                handleConnection(connection);
+                updateStatus('协作中');
+            });
+            peer.on('error', (err) => { console.error(err); alert('网络错误'); });
+        }
+
+        function connectToPeer() {
+            const peerId = document.getElementById('peerIdInput').value.trim();
+            if (!peerId) return alert('请输入协作方代码');
+            if (peerId === peer.id) return alert('无效代码');
+            const connection = peer.connect(peerId);
+            handleConnection(connection);
+        }
+
+        function handleConnection(connection) {
+            conn = connection;
+            conn.on('open', () => {
+                updateStatus('已连接');
+                document.getElementById('connectBtn').disabled = true;
+                document.getElementById('peerIdInput').disabled = true;
+                document.getElementById('gameArea').classList.remove('hidden');
+                document.getElementById('placeholderText').classList.add('hidden');
+                log('系统', '协作连接已建立，请录入表2数据。');
+            });
+            conn.on('data', (data) => handleData(data));
+            conn.on('close', () => { alert('协作断开'); location.reload(); });
+        }
+
+        function handleData(data) {
+            switch(data.type) {
+                case 'READY':
+                    isOpponentReady = true;
+                    log('系统', '对方数据已锁定。');
+                    checkGameStart();
+                    break;
+                case 'GUESS':
+                    handleOpponentGuess(data.index, data.number);
+                    break;
+                case 'RESULT':
+                    handleGuessResult(data.index, data.correct, data.actualNumber);
+                    break;
+            }
+        }
+
+        function confirmMyNumbers() {
+            const inputs = document.querySelectorAll('.table-input');
+            const nums = [];
+            let isValid = true;
+            inputs.forEach(input => {
+                const val = parseInt(input.value);
+                if (isNaN(val) || val < 0 || val > 9) isValid = false;
+                nums.push(val);
+            });
+            if (!isValid) return alert('请完整填写表2数据 (0-9)');
+
+            myNumbers = nums;
+            amIReady = true;
+            inputs.forEach(input => input.disabled = true);
+            document.getElementById('readyBtn').disabled = true;
+            document.getElementById('readyBtn').innerText = "数据已锁定";
+            document.getElementById('readyBtn').style.backgroundColor = "#999";
+
+            conn.send({ type: 'READY' });
+            log('系统', '我方数据已锁定。');
+            checkGameStart();
+        }
+
+        function checkGameStart() {
+            if (amIReady && isOpponentReady) {
+                gameStarted = true;
+                isMyTurn = peer.id < conn.peer;
+                updateTurnUI();
+                log('系统', '数据同步完成。' + (isMyTurn ? '请先核对表1数据。' : '等待对方核对。'));
+            }
+        }
+
+        function makeGuess(index) {
+            if (!gameStarted) return alert('请先完成数据录入');
+            if (!isMyTurn) return alert('请等待对方操作');
+            
+            const cell = document.getElementById('opponentCards').children[index];
+            if (cell.classList.contains('cell-revealed')) return;
+
+            // 伪装成输入批注
+            const guessNum = prompt(`[批注] 核对第 ${index + 1} 列数据：\n请输入你认为的数值 (0-9):`);
+            if (guessNum === null) return; 
+            
+            const num = parseInt(guessNum);
+            if (isNaN(num) || num < 0 || num > 9) return;
+
+            conn.send({ type: 'GUESS', index: index, number: num });
+            log('我', `核对表1 第${index + 1}列为 ${num}...`);
+            updateTurnUI(true); 
+        }
+
+        function handleOpponentGuess(index, number) {
+            const myActualNum = myNumbers[index];
+            const isCorrect = (myActualNum === number);
+            
+            conn.send({ type: 'RESULT', index: index, correct: isCorrect, actualNumber: isCorrect ? myActualNum : null });
+
+            if (isCorrect) {
+                log('对方', `核对正确！表2 第${index + 1}列被确认为 ${myActualNum}。`);
+                const myInput = document.querySelectorAll('.table-input')[index];
+                myInput.parentElement.style.backgroundColor = '#ffcccc'; 
+                isMyTurn = false;
+            } else {
+                log('对方', `核对错误 (对方认为第${index + 1}列是 ${number})。`);
+                isMyTurn = true;
+            }
+            updateTurnUI();
+        }
+
+        function handleGuessResult(index, correct, actualNumber) {
+            if (correct) {
+                log('系统', `核对成功！表1 第${index + 1}列数值为 ${actualNumber}。`);
+                const cell = document.getElementById('opponentCards').children[index];
+                cell.classList.remove('cell-unknown');
+                cell.classList.add('cell-revealed');
+                cell.innerText = actualNumber;
+                opponentRevealedCount++;
+
+                if (opponentRevealedCount === 6) {
+                    log('系统', '<span class="log-win">分析完成：我方数据占优。</span>');
+                    document.getElementById('turnIndicator').innerText = "分析结束 - 归档完成";
+                    return;
+                }
+                isMyTurn = true;
+            } else {
+                log('系统', `核对失败，数据不匹配。`);
+                isMyTurn = false;
+            }
+            updateTurnUI();
+        }
+
+        function updateTurnUI(waitingResponse = false) {
+            const indicator = document.getElementById('turnIndicator');
+            indicator.style.display = 'block';
+            
+            if (waitingResponse) {
+                indicator.innerText = "正在等待服务器响应...";
+                indicator.style.backgroundColor = "#f3f2f1";
+                indicator.style.color = "#666";
+            } else if (isMyTurn) {
+                indicator.innerText = "请操作：点击 [表1] 单元格进行数据核对";
+                indicator.style.backgroundColor = "#d4edda"; 
+                indicator.style.color = "#155724";
+            } else {
+                indicator.innerText = "状态：协作方正在编辑...";
+                indicator.style.backgroundColor = "#fff3cd";
+                indicator.style.color = "#856404";
+            }
+        }
+
+        function updateStatus(msg) {
+            document.getElementById('statusMsg').innerText = msg;
+        }
+
+        function log(who, msg) {
+            const box = document.getElementById('gameLog');
+            const div = document.createElement('div');
+            div.className = 'log-item';
+            
+            let prefix = '';
+            if (who === '系统') prefix = '[系统日志] ';
+            else if (who === '我') prefix = '[修订记录] 我: ';
+            else prefix = '[修订记录] 协作方: ';
+
+            div.innerHTML = `${prefix} ${msg}`;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function copyMyId() {
+            const idInput = document.getElementById('myIdDisplay');
+            idInput.select();
+            document.execCommand('copy');
+        }
+
+        initPeer();
+    </script>
+</body>
+</html>
